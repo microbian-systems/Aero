@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>TickerQ persistence over a host-owned, fixed-scope AeroDB Sable store.</Description>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TickerQ" />
+    <PackageReference Include="TickerQ.Utilities" />
+    <PackageReference Include="FluentValidation" />
+    <ProjectReference Include="../Aero.Core/Aero.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AeroTickerQSableSourceRoot)' == ''">
+    <PackageReference Include="AeroDB.Sable" />
+  </ItemGroup>
+  <!-- Optional local debugging source graph; published consumers use Sable's package. -->
+  <ItemGroup Condition="'$(AeroTickerQSableSourceRoot)' != ''">
+    <ProjectReference Include="$(AeroTickerQSableSourceRoot)/AeroDB.Sable/AeroDB.Sable.csproj" />
+    <ProjectReference Include="$(AeroTickerQSableSourceRoot)/AeroDB.SourceGenerators/AeroDB.SourceGenerators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aero.TickerQ.SurrealDB.Tests" />
+  </ItemGroup>
+</Project>
