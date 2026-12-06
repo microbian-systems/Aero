@@ -45,8 +45,10 @@ public sealed class MailKitSmtpClientFactory : IMailKitSmtpClientFactory
         public Task ConnectAsync(string host, int port, SecureSocketOptions security, CancellationToken cancellationToken) => client.ConnectAsync(host, port, security, cancellationToken);
         public void Authenticate(ICredentials credentials, CancellationToken cancellationToken) => client.Authenticate(credentials, cancellationToken);
         public Task AuthenticateAsync(ICredentials credentials, CancellationToken cancellationToken) => client.AuthenticateAsync(credentials, cancellationToken);
-        public string Send(MimeMessage message, CancellationToken cancellationToken) => client.Send(message, cancellationToken);
-        public Task<string> SendAsync(MimeMessage message, CancellationToken cancellationToken) => client.SendAsync(message, cancellationToken);
+        public string Send(MimeMessage message, CancellationToken cancellationToken) =>
+            client.Send(FormatOptions.Default, new SmtpSendRequest(message), cancellationToken).ResponseText;
+        public async Task<string> SendAsync(MimeMessage message, CancellationToken cancellationToken) =>
+            (await client.SendAsync(FormatOptions.Default, new SmtpSendRequest(message), cancellationToken).ConfigureAwait(false)).ResponseText;
         public void Disconnect(bool quit, CancellationToken cancellationToken) => client.Disconnect(quit, cancellationToken);
         public Task DisconnectAsync(bool quit, CancellationToken cancellationToken) => client.DisconnectAsync(quit, cancellationToken);
         public void Dispose() => client.Dispose();

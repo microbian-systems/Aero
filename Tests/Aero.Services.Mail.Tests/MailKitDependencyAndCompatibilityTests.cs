@@ -29,8 +29,8 @@ public sealed class MailKitDependencyAndCompatibilityTests
         var libraries = dependencies.RootElement.GetProperty("libraries").EnumerateObject()
             .Select(library => library.Name).ToArray();
 
-        await Assert.That(libraries).Contains("MailKit/4.17.0");
-        await Assert.That(libraries).Contains("MimeKit/4.17.0");
+        await Assert.That(libraries).Contains("MailKit/5.0.0");
+        await Assert.That(libraries).Contains("MimeKit/5.0.0");
         await Assert.That(libraries.Any(library => library.StartsWith("MailKit/2.", StringComparison.Ordinal))).IsFalse();
         await Assert.That(libraries.Any(library => library.StartsWith("MimeKit/2.", StringComparison.Ordinal))).IsFalse();
     }
