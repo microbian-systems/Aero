@@ -13,6 +13,18 @@ public sealed class DataProtectionCertificateSecretManager : SecretManagerBase
     private const string EncryptedPrefix = "enc:";
     private readonly IDataProtector _protector;
 
+    private DataProtectionCertificateSecretManager(IDataProtector protector)
+    {
+        _protector = protector;
+    }
+
+    /// <summary>Uses a host-owned protector for the existing protected secret format.</summary>
+    public static DataProtectionCertificateSecretManager FromDataProtector(IDataProtector protector)
+    {
+        ArgumentNullException.ThrowIfNull(protector);
+        return new DataProtectionCertificateSecretManager(protector);
+    }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="DataProtectionCertificateSecretManager"/> class.
     /// </summary>
