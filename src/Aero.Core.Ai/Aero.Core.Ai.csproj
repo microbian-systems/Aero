@@ -30,6 +30,7 @@
       <PackageReference Include="LlmTornado.VectorDatabases" />
       <PackageReference Include="LlmTornado.VectorDatabases.PgVector" />
       <PackageReference Include="Microsoft.Agents.AI" />
+      <PackageReference Include="Microsoft.Extensions.AI" />
     </ItemGroup>
 
   <ItemGroup>
