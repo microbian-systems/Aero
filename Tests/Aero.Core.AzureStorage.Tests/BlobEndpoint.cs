@@ -42,7 +42,7 @@ internal sealed class BlobEndpoint : IAsyncDisposable
     private async Task HandleAsync(HttpContext context)
     {
         using var body = new MemoryStream();
-        await context.Request.Body.CopyToAsync(body);
+        await context.Request.Body.CopyToAsync(body, context.RequestAborted);
         Requests.Enqueue(new BlobRequest(context.Request.Path.Value!,
             context.Request.QueryString.Value ?? "", context.Request.Method,
             context.Request.Headers.ToDictionary(entry => entry.Key,
