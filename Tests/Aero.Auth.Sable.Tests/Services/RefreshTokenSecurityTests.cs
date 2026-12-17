@@ -55,10 +55,12 @@ public class RefreshTokenSecurityTests
     [Test]
     public async Task Rotate_propagates_an_unknown_commit_outcome_without_retrying()
     {
-        var expected = new CommitOutcomeUnknownException(new TimeoutException("ack lost"));
+        // The service must preserve the exact save failure even with older Sable
+        // packages that report a timeout instead of a typed unknown outcome.
+        var expected = new TimeoutException("Commit acknowledgement lost");
         var (service, session, writes) = CreateService(QueryReturning(ActiveDocument("old", 82)), expected);
 
-        var actual = await Should.ThrowAsync<CommitOutcomeUnknownException>(() => service.RotateRefreshTokenAsync("old", "web"));
+        var actual = await Should.ThrowAsync<TimeoutException>(() => service.RotateRefreshTokenAsync("old", "web"));
 
         actual.ShouldBeSameAs(expected);
         writes.All.Count.ShouldBe(2);
@@ -68,11 +70,11 @@ public class RefreshTokenSecurityTests
     [Test]
     public async Task Revoke_propagates_an_unknown_commit_outcome_without_retrying()
     {
-        var expected = new CommitOutcomeUnknownException(new TimeoutException("ack lost"));
+        var expected = new TimeoutException("Commit acknowledgement lost");
         var token = ActiveDocument("revoke", 83);
         var (service, session, writes) = CreateService(QueryReturning(token), expected);
 
-        var actual = await Should.ThrowAsync<CommitOutcomeUnknownException>(() => service.RevokeRefreshTokenAsync("revoke"));
+        var actual = await Should.ThrowAsync<TimeoutException>(() => service.RevokeRefreshTokenAsync("revoke"));
 
         actual.ShouldBeSameAs(expected);
         writes.All.ShouldHaveSingleItem().ShouldBe(token);
