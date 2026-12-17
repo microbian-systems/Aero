@@ -1,0 +1,40 @@
+name: Aero verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          global-json-file: global.json
+      - name: Check release tag parsing
+        shell: pwsh
+        run: ./build/test-release-version.ps1
+      - name: Run platform and authentication tests
+        shell: pwsh
+        run: |
+          $projects = @(
+            'Aero.Services.Mail.Tests'
+            'Aero.Auth.Sable.Tests'
+            'Aero.Core.AzureStorage.Tests'
+            'Aero.SignalR.Tests'
+            'Aero.Documents.Tests'
+            'Aero.Storage.Tests'
+            'Aero.DataStructures.Tests'
+          )
+          foreach ($project in $projects) {
+            dotnet run --project "Tests/$project/$project.csproj" --configuration Release
+            if ($LASTEXITCODE) { throw "$project failed" }
+          }

@@ -2,48 +2,40 @@ name: NuGet Release
 
 on:
   push:
-    branches: [ main ]
-  workflow_dispatch:
-    inputs:
-      version_suffix:
-        description: 'Version suffix (empty for stable, e.g. rc.1, beta.2)'
-        required: false
-        default: ''
+    tags: ['v*']
 
 concurrency:
   group: nuget-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  pack-and-push:
+  pack-and-publish:
+    if: github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
     environment: release
     permissions:
-      id-token: write
       contents: read
-
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
           global-json-file: global.json
-
-      - name: Pack all packages
+      - name: Validate tag and pack a commit from main
         shell: pwsh
-        run: ./build/nuget-pack.ps1 -VersionSuffix "${{ inputs.version_suffix }}"
-        env:
-          DOTNET_NOLOGO: true
-
-      - name: NuGet login (OIDC → temp API key)
+        run: |
+          $version = ./build/Get-ReleaseVersion.ps1 -Tag $env:GITHUB_REF_NAME
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Only commits on main can be published.' }
+          ./build/nuget-pack.ps1 @version
+      - name: NuGet login (OIDC)
         uses: NuGet/login@v1
         id: login
         with:
           user: ${{ vars.NUGET_USER }}
-
       - name: Push to NuGet.org
         shell: pwsh
         run: ./build/nuget-publish.ps1

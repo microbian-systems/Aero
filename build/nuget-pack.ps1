@@ -6,6 +6,8 @@
     Builds all library projects in Release mode and produces .nupkg files
     in the build/nupkgs/ directory. Package version and symbol settings come
     from src/Directory.Build.props. Skips Aero.Cloudflare (EXE) and test projects.
+.PARAMETER VersionPrefix
+    Override the package version prefix with the version from a release tag.
 .PARAMETER VersionSuffix
     Optional SemVer prerelease suffix that overrides VersionSuffix from
     src/Directory.Build.props. An explicitly empty value produces a stable package.
@@ -16,17 +18,14 @@
 .EXAMPLE
     ./build/nuget-pack.ps1
     Packs all libraries with the version from src/Directory.Build.props.
-.NOTES
-    The develop CI workflow invokes this script for every push and packs all
-    libraries, including when a commit changes only documentation or other
-    non-package files. This remains intentional until path filtering is added.
 #>
 
 param(
     [AllowEmptyString()]
     [string]$VersionSuffix,
     [string]$OutputDir = "",
-    [string]$Configuration = "Release"
+    [string]$Configuration = "Release",
+    [string]$VersionPrefix
 )
 
 $RepoRoot = Resolve-Path "$PSScriptRoot/.."
@@ -38,6 +37,9 @@ Write-Host "Output:   $OutputDir" -ForegroundColor Gray
 Write-Host "Config:   $Configuration" -ForegroundColor Gray
 
 $versionArgs = @()
+if ($VersionPrefix) {
+    $versionArgs += "-p:VersionPrefix=$VersionPrefix"
+}
 if ($PSBoundParameters.ContainsKey('VersionSuffix')) {
     $versionArgs += "-p:VersionSuffix=$VersionSuffix"
 }

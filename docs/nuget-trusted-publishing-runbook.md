@@ -1,7 +1,4 @@
-# Draft: NuGet Trusted Publishing for AeroCMS and AeroDB
-
-Status: Draft  
-Last verified: 2026-08-02
+# NuGet trusted publishing for Aero, AeroDB and AeroCMS
 
 ## Purpose
 
@@ -12,10 +9,9 @@ publishing policy and returns a short-lived API key to the workflow.
 
 This runbook covers:
 
-- `microbian-systems/AeroCMS`
+- `microbian-systems/Aero`
+- `microbian-systems/AeroCMS` (proposal)
 - `microbian-systems/AeroDB`
-
-The working `microbian-systems/Aero` preview workflow is the verified reference.
 
 Official guidance: [Trusted Publishing on nuget.org](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
 
@@ -27,7 +23,7 @@ The following values must match the GitHub OIDC token exactly:
 - **CI/CD Provider:** `GitHub Actions`
 - **Repository Owner:** `microbian-systems`
 - **Repository:** the repository name only, such as `AeroCMS` or `AeroDB`
-- **Workflow File:** the filename only, such as `publish-develop.yml`
+- **Workflow File:** the filename only, such as `publish-release.yml`
 - **Environment:** blank unless the workflow job declares a GitHub environment
 
 Do not enter a repository URL. For example, use `AeroDB`, not
@@ -83,45 +79,20 @@ steps:
 The temporary API key is requested immediately before publishing. It should not
 be printed, persisted, or copied into another job.
 
+## Aero
+
+Use `nuget-release.yml` with the `release` environment. The earlier
+branch-based preview workflow is retired.
+
 ## AeroDB
 
-### Current repository state
+Use `publish-release.yml` with an empty environment. See the AeroDB
+publishing guide in `.docs/plan/publishing.md`. No preview policy is needed.
 
-AeroDB already contains these publishing workflows:
-
-| Purpose | Trigger | Workflow file | GitHub environment |
-|---|---|---|---|
-| Automatic develop preview | Push to `develop` | `publish-develop.yml` | blank |
-| Manual preview | `workflow_dispatch` | `publish-preview.yml` | blank |
-| Stable release | Push tag matching `v*` | `publish-release.yml` | blank |
-
-The repository variable `NUGET_USER=microbian-systems` already exists.
-
-### NuGet.org policies to create
-
-Create one policy for every workflow that is allowed to publish:
-
-| Suggested policy name | Repository | Workflow file | Environment |
-|---|---|---|---|
-| `aerodb-develop-preview` | `AeroDB` | `publish-develop.yml` | blank |
-| `aerodb-manual-preview` | `AeroDB` | `publish-preview.yml` | blank |
-| `aerodb-release` | `AeroDB` | `publish-release.yml` | blank |
-
-All three policies use package owner and repository owner
-`microbian-systems`.
-
-Optional hardening: add `environment: release` to the release job and configure
-required reviewers in GitHub. If this is done, the NuGet policy must also use
-environment `release`. Change the workflow and policy together; a mismatch will
-cause OIDC token exchange to fail.
-
-### Existing non-authentication blocker
-
-The latest inspected AeroDB develop run failed during recursive checkout because
-the `surrealdb.net` submodule did not contain gitlink commit
-`5117062c38186caa21ac302e150b4f0c5fdf34e7`. Trusted Publishing cannot be
-validated until checkout and packing reach the `NuGet/login@v1` step. Resolve
-that submodule commit separately; it is not a NuGet policy failure.
+Both repositories use GitHub Flow. For an approved release, tag the tested
+commit on `main` with a new version such as `v1.2.3` or `v1.2.3-rc.1`.
+The tag sets the package version. A branch push or PR merge does not
+publish packages. Verify the NuGet policy and environment before tagging.
 
 ## AeroCMS
 
@@ -216,8 +187,8 @@ another seven-day window.
 
 ### Trigger and monitor
 
-For a develop workflow, push or merge a change into `develop`. For a manual
-workflow, use GitHub Actions or `gh workflow run`.
+For Aero and AeroDB, push the approved version tag. The AeroCMS workflow
+examples above are separate proposals.
 
 ```powershell
 gh run list --repo microbian-systems/AeroDB --limit 10
@@ -251,12 +222,8 @@ upload acceptance and index propagation as separate checks.
 
 ### AeroDB
 
-- [ ] Create and activate policy for `publish-develop.yml`
-- [ ] Create and activate policy for `publish-preview.yml`
-- [ ] Decide whether release uses a protected `release` environment
 - [ ] Create and activate policy for `publish-release.yml`
-- [ ] Resolve the unavailable `surrealdb.net` gitlink commit
-- [ ] Complete one successful develop preview publication
+- [ ] Verify a prerelease from an approved tag
 - [ ] Confirm policies become permanently active
 
 ### AeroCMS
