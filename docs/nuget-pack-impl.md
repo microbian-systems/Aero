@@ -1,6 +1,7 @@
 # NuGet Packaging Implementation Plan
 
-> Status: Draft  
+> Historical packaging proposal. For current release instructions see
+> [NuGet trusted publishing](nuget-trusted-publishing-runbook.md#Aero).
 > Version: 0.0.5-alpha (pre-release)  
 > Author: Ops / Platform Team  
 > Last Updated: 2026-06-14
@@ -1026,217 +1027,9 @@ The dependency graph is deep but NuGet handles deduplication at the leaf level (
 
 ## 11. CI/CD Integration
 
-### 11.1 Authentication: NuGet Trusted Publishing (OIDC)
-
-Per [Microsoft Learn's Trusted Publishing guidance](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), NuGet now supports **keyless authentication** using GitHub OIDC tokens. This eliminates the need for long-lived API keys and secrets.
-
-**How it works:**
-
-```
-GitHub Actions workflow
-    │  requests id-token: write permission
-    ▼
-github.com issues OIDC token
-    │  (cryptographically signed, bound to repo + workflow)
-    ▼
-NuGet/login@v1 action sends token to nuget.org
-    │
-    ▼
-nuget.org validates token against configured Trusted Publishing policies
-    │
-    ▼
-Short-lived API key (1 hour, single-use) returned as ${{ steps.login.outputs.NUGET_API_KEY }}
-    │
-    ▼
-dotnet nuget push --api-key <temp-key>
-```
-
-**Setup on nuget.org:**
-
-1. Log into nuget.org → click username → **Trusted Publishing**
-2. Click **Add Policy** for each workflow:
-
-| Policy | Workflow File | Environment | Purpose |
-|---|---|---|---|
-| 1 | `nuget-preview.yml` | *(blank)* | Auto-publish from `develop` branch |
-| 2 | `nuget-release.yml` | `release` | Gated publish from `release` branch |
-
-Each policy requires:
-- **Repository Owner:** `microbian-systems`
-- **Repository:** `AeroCMS` (or whichever org/repo)
-- **Workflow File:** just the filename (e.g., `nuget-preview.yml`)
-- **Environment:** leave blank for preview; `release` for the release workflow (maps to a GitHub Actions environment)
-
-### 11.2 Preview Workflow — Auto-publish from `develop`
-
-```yaml
-# .github/workflows/nuget-preview.yml
-name: NuGet Preview (develop)
-
-on:
-  push:
-    branches: [ develop ]
-
-concurrency:
-  group: nuget-preview-${{ github.ref }}
-  cancel-in-progress: true
-
-jobs:
-  pack-and-push:
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write          # Required for OIDC token issuance
-      contents: read
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Pack all packages
-        shell: pwsh
-        run: ./build/pack.ps1 -VersionSuffix "alpha.${{ github.run_number }}"
-        env:
-          DOTNET_NOLOGO: true
-
-      # NuGet Trusted Publishing: OIDC → short-lived API key (no secrets!)
-      - name: NuGet login (OIDC → temp API key)
-        uses: NuGet/login@v1
-        id: login
-        with:
-          user: ${{ secrets.NUGET_USER }}   # nuget.org profile name (not email)
-
-      - name: Push to NuGet.org
-        shell: pwsh
-        run: |
-          Get-ChildItem "build/nupkgs/staging/*.nupkg" | ForEach-Object {
-            dotnet nuget push $_.FullName `
-              --api-key ${{ steps.login.outputs.NUGET_API_KEY }} `
-              --source https://api.nuget.org/v3/index.json `
-              --skip-duplicate
-          }
-          if ($LASTEXITCODE -ne 0) { throw "Push failed" }
-
-      - name: Upload packages as build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: nupkgs-preview
-          path: build/nupkgs/staging/*.nupkg
-```
-
-**Behavior:**
-- **Trigger:** Every push to `develop`
-- **Version:** `0.0.5-alpha.{run-number}` (unique per build, SemVer 2.0 compliant)
-- **NuGet.org visibility:** Pre-release — consumers must use `IncludePrerelease=true`
-- **Concurrency:** Cancels in-progress runs for the same branch
-
-### 11.3 Release Workflow — Gated publish from `release`
-
-```yaml
-# .github/workflows/nuget-release.yml
-name: NuGet Release
-
-on:
-  push:
-    branches: [ release ]
-
-concurrency:
-  group: nuget-release-${{ github.ref }}
-  cancel-in-progress: false   # Don't cancel releases
-
-jobs:
-  pack-and-push:
-    runs-on: ubuntu-latest
-    environment: release       # Enables approval gates + binds to Trusted Publishing policy
-    permissions:
-      id-token: write
-      contents: read
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Pack all packages
-        shell: pwsh
-        run: ./build/pack.ps1
-        env:
-          DOTNET_NOLOGO: true
-
-      - name: NuGet login (OIDC → temp API key)
-        uses: NuGet/login@v1
-        id: login
-        with:
-          user: ${{ secrets.NUGET_USER }}
-
-      - name: Push to NuGet.org
-        shell: pwsh
-        run: |
-          Get-ChildItem "build/nupkgs/staging/*.nupkg" | ForEach-Object {
-            dotnet nuget push $_.FullName `
-              --api-key ${{ steps.login.outputs.NUGET_API_KEY }} `
-              --source https://api.nuget.org/v3/index.json `
-              --skip-duplicate
-          }
-          if ($LASTEXITCODE -ne 0) { throw "Push failed" }
-
-      - name: Upload packages as build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: nupkgs-release
-          path: build/nupkgs/staging/*.nupkg
-```
-
-**Behavior:**
-- **Trigger:** Push to `release` branch
-- **Version:** `0.0.5-alpha` (as-is from `Directory.Build.props` — manually bumped for releases)
-- **Environment:** `release` — enables GitHub environment protection rules:
-  - **Required reviewers** (e.g., lead dev must approve)
-  - **Wait timer** (optional delay before publishing)
-- **NuGet.org policy:** Must match `environment: release` to validate OIDC token
-
-### 11.4 Setting Up GitHub Environments
-
-For the release workflow's `environment: release` to work:
-
-1. In GitHub repo → **Settings → Environments**
-2. Create environment `release`
-3. Add **Required reviewers** (e.g., `@microbians/tech-leads`)
-4. Optionally add a **Wait timer** (e.g., 5 minutes)
-
-### 11.5 Policy Ownership
-
-On nuget.org, choose **organization ownership** for both policies (e.g., `microbian-systems` organization). This ensures policies survive individual account changes and apply to all packages owned by the org.
-
-### 11.6 Release Cadence
-
-| Phase | Workflow | Branch | Version Format | Frequency |
-|---|---|---|---|---|
-| Dev preview (auto) | `nuget-preview.yml` | `develop` | `0.0.5-alpha.{run-number}` | Every push |
-| Pre-release | `nuget-release.yml` | `release` | `0.0.5-alpha` | Weekly / per-feature |
-| Stable v1.0 | `nuget-release.yml` | `release` | `1.0.0` | TBD — manual update in Directory.Build.props |
-
-### 11.7 Required GitHub Secrets
-
-Only one secret is needed (not an API key — just the nuget.org username):
-
-| Secret | Value | Used By |
-|---|---|---|
-| `NUGET_USER` | nuget.org profile name (e.g., `microbians-bot`) | `NuGet/login@v1` `user` input |
-
-No API keys, no PATs, no tokens to rotate.
-
----
+See the [current publishing runbook](nuget-trusted-publishing-runbook.md#aero).
+The release workflow handles both stable and prerelease tags. CI runs on
+pull requests and pushes to `main` without NuGet write access.
 
 ## 12. Migration Steps
 
@@ -1279,7 +1072,7 @@ No API keys, no PATs, no tokens to rotate.
 ### Step 7: Set Up Trusted Publishing on nuget.org
 
 - Log into nuget.org → username → **Trusted Publishing**.
-- Create **two policies** as described in §11.1 (workflows `nuget-preview.yml` and `nuget-release.yml`).
+- Configure the `nuget-release.yml` policy for the `release` environment.
 - Create a GitHub bot account on nuget.org (or use an existing org account) and note its profile name for `NUGET_USER`.
 
 ### Step 8: Create GitHub Environments
@@ -1288,7 +1081,7 @@ No API keys, no PATs, no tokens to rotate.
 
 ### Step 9: Push First Pre-release
 
-- Merge a change to `develop` → the `nuget-preview.yml` workflow runs automatically.
+- After release approval, push a prerelease tag such as `v1.2.3-rc.1` on a tested `main` commit.
 - Verify packages appear on nuget.org (pre-release listing).
 - Test installing from nuget.org into a clean project.
 

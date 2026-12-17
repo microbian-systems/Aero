@@ -1,6 +1,6 @@
 using TUnit.Core;
 using Shouldly;
-using Aero.DataStructures.Trees;
+using Aero.Core.DataStructures.Trees;
 
 namespace Aero.DataStructures.Tests;
 
