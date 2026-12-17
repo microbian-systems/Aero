@@ -1,7 +1,7 @@
 using TUnit.Core;
 using Shouldly;
 using Aero.DataStructures;
-using Aero.DataStructures.Graphs;
+using Aero.Core.DataStructures.Graphs;
 using Bogus;
 using AutoFixture;
 

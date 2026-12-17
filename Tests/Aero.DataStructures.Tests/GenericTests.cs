@@ -1,5 +1,5 @@
 using TUnit.Core;
-using Aero.DataStructures.Graphs;
+using Aero.Core.DataStructures.Graphs;
 using Shouldly;
 using System.Threading.Tasks;
 
