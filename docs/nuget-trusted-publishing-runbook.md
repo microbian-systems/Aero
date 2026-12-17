@@ -84,6 +84,13 @@ be printed, persisted, or copied into another job.
 Use `nuget-release.yml` with the `release` environment. The earlier
 branch-based preview workflow is retired.
 
+CI packs the reviewed AeroDB #10 revision on its runner to exercise Sable's
+source generator and persistence code without publishing. The public Sable
+`0.0.9.7-alpha` package lacks those compiler assets. Release verification
+uses the published dependency and must pass before packing or OIDC login.
+Once AeroDB ships, update the central version, remove the CI candidate
+override and secondary checkout, and verify the same suite on the public package.
+
 ## AeroDB
 
 Use `publish-release.yml` with an empty environment. See the AeroDB

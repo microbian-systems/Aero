@@ -11,6 +11,8 @@
     <PackageVersion Include="AngleSharp" Version="1.11.0" />
     <PackageVersion Include="AngleSharp.Css" Version="1.6.0" />
     <PackageVersion Include="AeroDB.Sable" Version="0.0.9.7-alpha" />
+    <PackageVersion Update="AeroDB.Sable" Version="[$(AeroCiSableVersion)]"
+                    Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(AeroCiSableVersion)' != ''" />
     <PackageVersion Include="Boxed.AspNetCore" Version="9.0.1" />
     <PackageVersion Include="CloudFlare.Client" Version="8.0.0" />
     <PackageVersion Include="FlakeId" Version="1.3.2" />

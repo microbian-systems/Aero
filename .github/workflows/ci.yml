@@ -13,28 +13,40 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: Aero
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: Aero
+          persist-credentials: false
+      # Test AeroDB #10 as a NuGet consumer until a release contains the compiler assets.
+      - uses: actions/checkout@v4
+        with:
+          repository: microbian-systems/AeroDB
+          ref: ba54e8f32c1eb409d01b1c8b7c043ba6a480965a
+          path: AeroDB
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-          global-json-file: global.json
+          global-json-file: Aero/global.json
       - name: Check release tag parsing
         shell: pwsh
         run: ./build/test-release-version.ps1
-      - name: Run platform and authentication tests
+      - name: Pack the reviewed Sable candidate on the runner
+        working-directory: AeroDB
         shell: pwsh
         run: |
-          $projects = @(
-            'Aero.Services.Mail.Tests'
-            'Aero.Auth.Sable.Tests'
-            'Aero.Core.AzureStorage.Tests'
-            'Aero.SignalR.Tests'
-            'Aero.Documents.Tests'
-            'Aero.Storage.Tests'
-            'Aero.DataStructures.Tests'
-          )
-          foreach ($project in $projects) {
-            dotnet run --project "Tests/$project/$project.csproj" --configuration Release
-            if ($LASTEXITCODE) { throw "$project failed" }
-          }
+          $revision = git rev-parse HEAD
+          if ($LASTEXITCODE) { throw 'Cannot identify AeroDB revision' }
+          $version = "0.0.9.8-ci.$revision"
+          $feed = Join-Path $env:RUNNER_TEMP 'sable-feed'
+          dotnet pack src/AeroDB.Sable/AeroDB.Sable.csproj -c Release -o $feed "-p:PackageVersion=$version"
+          if ($LASTEXITCODE -or !(Test-Path "$feed/AeroDB.Sable.$version.nupkg")) { throw 'Sable pack failed' }
+          "AeroCiSableVersion=$version" >> $env:GITHUB_ENV
+          "RestoreAdditionalProjectSources=$feed" >> $env:GITHUB_ENV
+      - name: Run platform and authentication tests
+        shell: pwsh
+        run: ./build/test-platform.ps1
