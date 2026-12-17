@@ -305,73 +305,98 @@ public sealed class MailKitDependencyAndCompatibilityTests
                 using var network = client.GetStream();
                 using var reader = new StreamReader(network, Encoding.ASCII, false, 1024, true);
                 using var writer = new StreamWriter(network, new UTF8Encoding(false), 1024, true) { NewLine = "\r\n", AutoFlush = true };
-                await WriteLineAsync(writer, "220 local SMTP ready", lifetime.Token);
-
-                while (await reader.ReadLineAsync(lifetime.Token) is { } command)
-                {
-                    commands.Add(command);
-                    if (command.StartsWith("EHLO", StringComparison.OrdinalIgnoreCase) || command.StartsWith("HELO", StringComparison.OrdinalIgnoreCase))
-                    {
-                        await WriteLineAsync(writer, "250-localhost", lifetime.Token);
-                        if (expectedUsername is not null)
-                            await WriteLineAsync(writer, "250-AUTH PLAIN", lifetime.Token);
-                        await WriteLineAsync(writer, "250 SIZE 10485760", lifetime.Token);
-                    }
-                    else if (command.StartsWith("AUTH PLAIN ", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var payload = Encoding.UTF8.GetString(Convert.FromBase64String(command[11..]));
-                        Authenticated = payload == $"\0{expectedUsername}\0{expectedPassword}";
-                        await WriteLineAsync(writer, Authenticated ? "235 authenticated" : "535 invalid credentials", lifetime.Token);
-                    }
-                    else if (command.StartsWith("MAIL FROM:", StringComparison.OrdinalIgnoreCase) || command.StartsWith("RCPT TO:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        await WriteLineAsync(writer, "250 OK", lifetime.Token);
-                    }
-                    else if (command.Equals("DATA", StringComparison.OrdinalIgnoreCase))
-                    {
-                        await WriteLineAsync(writer, "354 End data with <CR><LF>.<CR><LF>", lifetime.Token);
-                        var lines = new List<string>();
-                        var completed = false;
-                        for (var lineCount = 0; lineCount < MaximumDataLines; lineCount++)
-                        {
-                            var line = await reader.ReadLineAsync(lifetime.Token);
-                            if (line is null)
-                                break;
-                            if (line == ".")
-                            {
-                                completed = true;
-                                break;
-                            }
-                            lines.Add(line);
-                        }
-
-                        if (!completed)
-                        {
-                            message.TrySetException(new InvalidOperationException("The SMTP client did not terminate the message data within the fixture limit."));
-                            await WriteLineAsync(writer, "552 Message data exceeded the fixture limit", lifetime.Token);
-                            return;
-                        }
-
-                        message.TrySetResult(string.Join("\r\n", lines));
-                        await WriteLineAsync(writer, "250 queued", lifetime.Token);
-                    }
-                    else if (command.Equals("QUIT", StringComparison.OrdinalIgnoreCase))
-                    {
-                        await WriteLineAsync(writer, "221 goodbye", lifetime.Token);
-                        return;
-                    }
-                    else
-                    {
-                        await WriteLineAsync(writer, "250 OK", lifetime.Token);
-                    }
-                }
-
-                message.TrySetException(new InvalidOperationException("The SMTP client disconnected before transmitting a message."));
+                await RunSessionAsync(reader, writer, lifetime.Token);
             }
             catch (Exception exception)
             {
                 message.TrySetException(exception);
             }
+        }
+
+        private async Task RunSessionAsync(StreamReader reader, StreamWriter writer, CancellationToken cancellationToken)
+        {
+            await WriteLineAsync(writer, "220 local SMTP ready", cancellationToken);
+
+            while (await reader.ReadLineAsync(cancellationToken) is { } command)
+            {
+                commands.Add(command);
+                if (!await HandleCommandAsync(command, reader, writer, cancellationToken))
+                    return;
+            }
+
+            message.TrySetException(new InvalidOperationException("The SMTP client disconnected before transmitting a message."));
+        }
+
+        private async Task<bool> HandleCommandAsync(string command, StreamReader reader, StreamWriter writer, CancellationToken cancellationToken)
+        {
+            if (command.StartsWith("EHLO", StringComparison.OrdinalIgnoreCase) || command.StartsWith("HELO", StringComparison.OrdinalIgnoreCase))
+            {
+                await SendGreetingAsync(writer, cancellationToken);
+                return true;
+            }
+
+            if (command.StartsWith("AUTH PLAIN ", StringComparison.OrdinalIgnoreCase))
+            {
+                await AuthenticateAsync(command, writer, cancellationToken);
+                return true;
+            }
+
+            if (command.StartsWith("MAIL FROM:", StringComparison.OrdinalIgnoreCase) || command.StartsWith("RCPT TO:", StringComparison.OrdinalIgnoreCase))
+            {
+                await WriteLineAsync(writer, "250 OK", cancellationToken);
+                return true;
+            }
+
+            if (command.Equals("DATA", StringComparison.OrdinalIgnoreCase))
+                return await CaptureMessageAsync(reader, writer, cancellationToken);
+
+            if (command.Equals("QUIT", StringComparison.OrdinalIgnoreCase))
+            {
+                await WriteLineAsync(writer, "221 goodbye", cancellationToken);
+                return false;
+            }
+
+            await WriteLineAsync(writer, "250 OK", cancellationToken);
+            return true;
+        }
+
+        private async Task SendGreetingAsync(StreamWriter writer, CancellationToken cancellationToken)
+        {
+            await WriteLineAsync(writer, "250-localhost", cancellationToken);
+            if (expectedUsername is not null)
+                await WriteLineAsync(writer, "250-AUTH PLAIN", cancellationToken);
+            await WriteLineAsync(writer, "250 SIZE 10485760", cancellationToken);
+        }
+
+        private async Task AuthenticateAsync(string command, StreamWriter writer, CancellationToken cancellationToken)
+        {
+            var payload = Encoding.UTF8.GetString(Convert.FromBase64String(command[11..]));
+            Authenticated = payload == $"\0{expectedUsername}\0{expectedPassword}";
+            await WriteLineAsync(writer, Authenticated ? "235 authenticated" : "535 invalid credentials", cancellationToken);
+        }
+
+        private async Task<bool> CaptureMessageAsync(StreamReader reader, StreamWriter writer, CancellationToken cancellationToken)
+        {
+            await WriteLineAsync(writer, "354 End data with <CR><LF>.<CR><LF>", cancellationToken);
+            var lines = new List<string>();
+            for (var lineCount = 0; lineCount < MaximumDataLines; lineCount++)
+            {
+                var line = await reader.ReadLineAsync(cancellationToken);
+                if (line is null)
+                    break;
+                if (line == ".")
+                {
+                    message.TrySetResult(string.Join("\r\n", lines));
+                    await WriteLineAsync(writer, "250 queued", cancellationToken);
+                    return true;
+                }
+
+                lines.Add(line);
+            }
+
+            message.TrySetException(new InvalidOperationException("The SMTP client did not terminate the message data within the fixture limit."));
+            await WriteLineAsync(writer, "552 Message data exceeded the fixture limit", cancellationToken);
+            return false;
         }
 
         public async ValueTask DisposeAsync()

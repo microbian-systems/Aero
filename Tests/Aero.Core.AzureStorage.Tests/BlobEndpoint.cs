@@ -58,7 +58,7 @@ internal sealed class BlobEndpoint : IAsyncDisposable
             context.Response.StatusCode = acl ? 403 : 409;
             context.Response.Headers["x-ms-error-code"] = code;
             context.Response.ContentType = "application/xml";
-            await context.Response.WriteAsync($"<Error><Code>{code}</Code><Message>Fixture response</Message></Error>");
+            await context.Response.WriteAsync($"<Error><Code>{code}</Code><Message>Fixture response</Message></Error>", context.RequestAborted);
             return;
         }
         context.Response.StatusCode = acl ? 200 : 201;
