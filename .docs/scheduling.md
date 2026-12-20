@@ -26,8 +26,8 @@ due work and dispatch at the host boundary. Keep application types out of
 Sable and Aero.Core. Test both packages independently and restore a host
 using both published packages to catch transitive dependency cycles.
 
-Aero currently lists TickerQ 10.4.0 in [central package management](../Directory.Packages.props).
-The provider investigation targets 11.6.0 on .NET 11. Keep the policy
+Aero and the provider investigation target TickerQ 11.6.0 on .NET 11.
+Use [central package management](../Directory.Packages.props). Keep the policy
 library independent of those versions. Verify one compatible TickerQ
 package family in each host before adding the provider.
 

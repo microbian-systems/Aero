@@ -114,12 +114,12 @@
     <PackageVersion Include="System.Threading.Channels" Version="10.0.15" />
     <PackageVersion Include="Throw" Version="1.4.0" />
     <PackageVersion Include="ThrowGuard" Version="1.2.1" />
-    <PackageVersion Include="TickerQ" Version="10.4.0" />
-    <PackageVersion Include="TickerQ.Caching.StackExchangeRedis" Version="10.4.0" />
-    <PackageVersion Include="TickerQ.Dashboard" Version="10.4.0" />
-    <PackageVersion Include="TickerQ.EntityFrameworkCore" Version="10.4.0" />
-    <PackageVersion Include="TickerQ.Instrumentation.OpenTelemetry" Version="10.4.0" />
-    <PackageVersion Include="TickerQ.Utilities" Version="10.4.0" />
+    <PackageVersion Include="TickerQ" Version="11.6.0" />
+    <PackageVersion Include="TickerQ.Caching.StackExchangeRedis" Version="11.6.0" />
+    <PackageVersion Include="TickerQ.Dashboard" Version="11.6.0" />
+    <PackageVersion Include="TickerQ.EntityFrameworkCore" Version="11.6.0" />
+    <PackageVersion Include="TickerQ.Instrumentation.OpenTelemetry" Version="11.6.0" />
+    <PackageVersion Include="TickerQ.Utilities" Version="11.6.0" />
     <PackageVersion Include="Twilio.AspNet.Common" Version="8.1.2" />
     <PackageVersion Include="Twilio.AspNet.Core" Version="8.1.2" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
