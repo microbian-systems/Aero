@@ -7,8 +7,8 @@
     </PropertyGroup>
 
     <PropertyGroup Label="Package information">
-        <VersionPrefix>0.0.9.7</VersionPrefix>
-        <VersionSuffix>alpha</VersionSuffix>
+        <VersionPrefix>0.0.10</VersionPrefix>
+        <VersionSuffix>alpha.1</VersionSuffix>
         <Authors>Troy Robinson, et al</Authors>
         <Company>Microbians</Company>
         <Copyright>Copyright (c) 2023-2026 Microbians</Copyright>
@@ -31,4 +31,12 @@
         <None Include="$(MSBuildThisFileDirectory)../assets/aero-logo-new.png" Pack="true" PackagePath="\" />
         <None Include="$(MSBuildThisFileDirectory)../README.md" Pack="true" PackagePath="\" />
     </ItemGroup>
+  <!-- Use the SDK's source revision in the host's runtimeconfig as well as the assembly. -->
+  <Target Name="StampHostBuildIdentity" BeforeTargets="_GenerateRuntimeConfigurationFilesInputCache"
+          DependsOnTargets="InitializeSourceControlInformation" Condition="'$(OutputType)' == 'Exe'">
+    <ItemGroup>
+      <RuntimeHostConfigurationOption Include="Microbians.Version" Value="$(Version)" />
+      <RuntimeHostConfigurationOption Include="Microbians.Revision" Value="$(SourceRevisionId)" Condition="'$(SourceRevisionId)' != ''" />
+    </ItemGroup>
+  </Target>
 </Project>

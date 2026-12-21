@@ -4,7 +4,7 @@
     Packs all Aero Framework library projects into NuGet packages.
 .DESCRIPTION
     Builds all library projects in Release mode and produces .nupkg files
-    in the build/nupkgs/ directory. Package version and symbol settings come
+    in the build/nupkgs/current/ directory. Package version and symbol settings come
     from src/Directory.Build.props. Skips Aero.Cloudflare (EXE) and test projects.
 .PARAMETER VersionPrefix
     Override the package version prefix with the version from a release tag.
@@ -12,7 +12,7 @@
     Optional SemVer prerelease suffix that overrides VersionSuffix from
     src/Directory.Build.props. An explicitly empty value produces a stable package.
 .PARAMETER OutputDir
-    Output directory for nupkg files. Default: build/nupkgs.
+    Output directory for nupkg files. Default: build/nupkgs/current.
 .PARAMETER Configuration
     Build configuration. Default: Release.
 .EXAMPLE
@@ -29,7 +29,7 @@ param(
 )
 
 $RepoRoot = Resolve-Path "$PSScriptRoot/.."
-$OutputDir = $(if ($OutputDir) { $OutputDir } else { "$RepoRoot/build/nupkgs" })
+$OutputDir = $(if ($OutputDir) { $OutputDir } else { "$RepoRoot/build/nupkgs/current" })
 
 Write-Host "=== Aero NuGet Pack Script ===" -ForegroundColor Cyan
 Write-Host "Repo:     $RepoRoot" -ForegroundColor Gray
@@ -53,34 +53,18 @@ foreach ($artifact in $staleArtifacts) {
 }
 
 # Libraries to pack (excluding Aero.Cloudflare - EXE, and test projects)
-$libProjects = @(
-    "$RepoRoot/src/Aero.Core"
-    "$RepoRoot/src/Aero.Actors.Abstractions"
-    "$RepoRoot/src/Aero.Actors"
-    "$RepoRoot/src/Aero.Models"
-    "$RepoRoot/src/Aero.Events"
-    "$RepoRoot/src/Aero.Modular"
-    "$RepoRoot/src/Aero.Secrets"
-    "$RepoRoot/src/Aero.SignalR"
-    "$RepoRoot/src/Aero.Social"
-    "$RepoRoot/src/Aero.Social/Twitter.Client"
-    "$RepoRoot/src/Aero.Validators"
-    "$RepoRoot/src/Aero.Caching"
-    "$RepoRoot/src/Aero.Core.Ai"
-    "$RepoRoot/src/Aero.EfCore"
-    "$RepoRoot/src/Aero.Marten"
-    "$RepoRoot/src/Aero.Services"
-    "$RepoRoot/src/Aero.Web"
-    "$RepoRoot/src/Aero.Auth"
-)
+# This manifest is the reviewed public set. Other packable libraries remain local.
+$libProjects = Get-Content "$PSScriptRoot/release-packages.txt" | ForEach-Object {
+    if ($_ -eq 'Aero.Social.Twitter.Client') { "$RepoRoot/src/Aero.Social/Twitter.Client" }
+    else { "$RepoRoot/src/$_" }
+}
 
 $failed = @()
 
 foreach ($proj in $libProjects) {
     $csproj = Get-ChildItem "$proj/*.csproj" | Select-Object -First 1 -ExpandProperty FullName
     if (-not $csproj) {
-        Write-Host "WARN: Project not found, skipping: $proj" -ForegroundColor Yellow
-        continue
+        throw "Required project not found: $proj"
     }
 
     $projName = (Get-Item $csproj).BaseName

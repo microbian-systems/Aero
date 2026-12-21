@@ -40,7 +40,7 @@ if (args != null)
 
 try
 {
-    log.Information("Starting DNS updater...");
+    log.Information("Starting DNS updater {Version} ({Revision})", AppContext.GetData("Microbians.Version"), AppContext.GetData("Microbians.Revision"));
     var host = builder.Build();
     host.Run();
 }
