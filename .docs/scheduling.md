@@ -20,7 +20,7 @@ Application host ──► Aero.Scheduling
                                     └─► TickerQ.Utilities
 ```
 
-Neither proposed package references the other. Keep provider types out of
+Keep the two packages independent. Keep provider types out of
 the scheduling API. Implement the small interfaces for tenant resolution,
 due work and dispatch at the host boundary. Keep application types out of
 Sable and Aero.Core. Test both packages independently and restore a host
@@ -30,6 +30,51 @@ Aero and the provider investigation target TickerQ 11.6.0 on .NET 11.
 Use [central package management](../Directory.Packages.props). Keep the policy
 library independent of those versions. Verify one compatible TickerQ
 package family in each host before adding the provider.
+
+## NuGet release checklist
+
+Each repository owns its package and release version. The application host
+combines them. Adding a project to a solution alone does not include it in
+the NuGet release.
+
+### AeroDB.TickerQ in AeroDB
+
+- [x] Include the provider in the ten-package [AeroDB release manifest](https://github.com/microbian-systems/AeroDB/blob/main/build/release-packages.txt).
+- [x] Run the [package consumer test](https://github.com/microbian-systems/AeroDB/blob/main/build/Test-TickerQPackage.ps1)
+  before publishing. It checks that the test host loaded the exact packed
+  `AeroDB.TickerQ` and `AeroDB.Sable` versions and hashes.
+- [ ] Verify the [AeroDB release workflow](https://github.com/microbian-systems/AeroDB/blob/main/.github/workflows/publish-release.yml)
+  succeeded for the approved tag and restore the provider from NuGet.org
+  in a clean consumer. Record the version and workflow run.
+
+### Aero.Scheduling in Aero
+
+- [ ] Implement and test the tenant scheduling policy in
+  `src/Aero.Scheduling`. Keep the provider and application dependencies
+  at the host boundary.
+- [ ] Add `Aero.Scheduling` to the [release manifest](../build/release-packages.txt).
+  The [pack script](../build/nuget-pack.ps1) reads this list. Update the
+  [inventory check](../build/Test-Packages.ps1) from 18 to 19 packages if
+  this is the only addition. Require a matching symbol package for each ID.
+- [ ] Test first publication. The online check currently expects every ID
+  to exist on NuGet.org. Allow HTTP 404 only for the reviewed new ID on
+  its first release. Keep failures for missing existing IDs, other lookup
+  errors and reused versions. Remove the exception after publication.
+- [ ] Run [platform tests](../build/test-platform.ps1), pack the release
+  candidate and validate its inventory. Restore and test a consumer using
+  the packed library without a project reference.
+
+### Release and adoption
+
+For each repository, update the changelog and validate the version before
+creating an approved `v*` tag on a reviewed commit reachable from `main`.
+The [Aero release workflow](../.github/workflows/nuget-release.yml) and
+AeroDB's workflow use their existing NuGet trusted publishing identities.
+Confirm publishing rights for each new ID. Keep credentials out of Git.
+
+After both packages are available, restore a host from NuGet.org with
+both IDs and verify one compatible TickerQ dependency graph. Run the
+tenant and restart checks below before enabling scheduling in that host.
 
 ## From a reminder to a delivery
 
